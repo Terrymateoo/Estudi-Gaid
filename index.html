@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Conic Sections Studio — Parabolas & Ellipses</title>
+<meta name="claude:search" content="Bilingual English and Spanish study app for conic sections. Explore parabolas and ellipses with slider-driven graphs, read a labeled formula cheat sheet, and solve practice drills with an unlabeled formula bank.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono&family=STIX+Two+Math&display=swap">
+<style>
+:root{--bg:#eef2f8;--card:#fff;--ink:#13213c;--mute:#52607a;--line:#cbd5e6;--acc:#2446c7;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1628;--card:#17223a;--ink:#edf2ff;--mute:#a9b6d3;--line:#31405f;--acc:#8fa8ff;--on:#0e1628;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0e1628;--card:#17223a;--ink:#edf2ff;--mute:#a9b6d3;--line:#31405f;--acc:#8fa8ff;--on:#0e1628;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
+header,main{max-width:1100px;margin:auto;padding:14px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center}h1{font-size:1.4rem;margin:0 auto 0 0}h2{font-size:1.1rem;margin:0 0 8px}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:7px 12px}
+button{cursor:pointer}button.on{background:var(--acc);color:var(--on);border-color:var(--acc)}:focus-visible{outline:3px solid var(--acc)}
+nav{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin-bottom:14px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0;overflow-x:auto}
+canvas{width:100%;aspect-ratio:1;background:#fff;border-radius:8px;border:1px solid var(--line)}
+label{display:grid;grid-template-columns:3.5em 1fr;margin:6px 0;font-family:'JetBrains Mono',monospace}input[type=range]{padding:0}
+.m{font-family:'STIX Two Math',Cambria,serif;font-size:1.08em}.m i{font-style:italic}
+.d{display:block;margin:10px 0;white-space:nowrap}
+.f{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 3px}.f>span{padding:0 5px}.f>span+span{border-top:1.5px solid}
+.r{border-top:1.5px solid;padding:0 2px}.t{font-family:Inter,sans-serif;font-style:normal}
+.mute{color:var(--mute)}dt{font-weight:600}dd{margin:0 0 8px}
+</style></head><body>
+<header><h1>Conic Sections Studio</h1><button id="lang"></button><nav id="nav"></nav></header><main id="main"></main>
+<script>
+const R=String.raw,$=id=>document.getElementById(id);
+let L=0,tab=0;const T=(en,es)=>L?es:en;
+const SYM={lt:' &lt; ',quad:'&emsp;',neq:' ≠ ',pm:' ± ',cdot:' · ',Rightarrow:' ⇒ '};
+function renderCleanMathFallback(s){
+ let i=0;
+ const group=()=>{while(s[i]===' ')i++;if(s[i]!=='{')return atom();i++;let o='';while(i<s.length&&s[i]!=='}')o+=atom();i++;return o};
+ const atom=()=>{const c=s[i++];
+  if(c==='\\'){const n=(s.slice(i).match(/^[a-zA-Z]+/)||[''])[0];i+=n.length;
+   if(n==='frac'){const a=group(),b=group();return `<span class="f"><span>${a}</span><span>${b}</span></span>`}
+   if(n==='sqrt')return `&radic;<span class="r">${group()}</span>`;
+   if(n==='text'){const e=s.indexOf('}',i),t=s.slice(i+1,e);i=e+1;return `<span class="t">${t}</span>`}
+   return SYM[n]||''}
+  if(c==='^')return `<sup>${group()}</sup>`;
+  if(c==='_')return `<sub>${group()}</sub>`;
+  if(c==='{'){i--;return group()}
+  if(/[a-z]/i.test(c))return `<i>${c}</i>`;
+  return {'<':' &lt; ','>':' &gt; ','=':' = ','-':'−','&':'&amp;'}[c]||c};
+ let o='';while(i<s.length)o+=atom();return o}
+function typesetMath(root){
+ const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];
+ while(w.nextNode())if(w.currentNode.nodeValue.includes('$'))nodes.push(w.currentNode);
+ for(const n of nodes){const e=document.createElement('span');
+  e.innerHTML=n.nodeValue.replace(/&/g,'&amp;').replace(/</g,'&lt;').split(/(\$\$[^$]+\$\$|\$[^$]+\$)/).map(p=>{
+   if(p[0]!=='$')return p;const d=p[1]==='$',x=p.slice(d?2:1,d?-2:-1).replace(/&lt;/g,'<').replace(/&amp;/g,'&');
+   return `<span class="m${d?' d':''}">${renderCleanMathFallback(x)}</span>`}).join('');
+  n.replaceWith(e)}}
+
+// [group, name EN, name ES, formula, use EN, use ES]
+const F=[
+[0,'Vertical, standard','Vertical, ordinaria',R`(x-h)^2=4p(y-k)`,'Axis x = h. Opens up if p is positive, down if negative.','Eje x = h. Abre hacia arriba si p es positivo, hacia abajo si es negativo.'],
+[0,'Horizontal, standard','Horizontal, ordinaria',R`(y-k)^2=4p(x-h)`,'Axis y = k. Opens right if p is positive, left if negative.','Eje y = k. Abre a la derecha si p es positivo, a la izquierda si es negativo.'],
+[0,'Vertical at origin','Vertical en el origen',R`x^2=4py`,'Vertex (0, 0), vertical axis.','Vértice (0, 0), eje vertical.'],
+[0,'Horizontal at origin','Horizontal en el origen',R`y^2=4px`,'Vertex (0, 0), horizontal axis.','Vértice (0, 0), eje horizontal.'],
+[0,'Vertical, general','Vertical, general',R`Ax^2+Dx+Ey+F=0\quad (A\neq 0, E\neq 0)`,'Complete the square in x to get standard form.','Completa el cuadrado en x para obtener la forma ordinaria.'],
+[0,'Horizontal, general','Horizontal, general',R`Cy^2+Dx+Ey+F=0\quad (C\neq 0, D\neq 0)`,'Complete the square in y.','Completa el cuadrado en y.'],
+[0,'Focus and directrix, vertical','Foco y directriz, vertical',R`F(h, k+p),\quad y=k-p`,'Locate focus and directrix.','Ubicar foco y directriz.'],
+[0,'Focus and directrix, horizontal','Foco y directriz, horizontal',R`F(h+p, k),\quad x=h-p`,'Locate focus and directrix.','Ubicar foco y directriz.'],
+[0,'Latus rectum length','Longitud del lado recto',R`LR=|4p|`,'Width of the parabola through the focus.','Ancho de la parábola a través del foco.'],
+[0,'Latus rectum endpoints, vertical','Extremos del lado recto, vertical',R`(h\pm 2p, k+p)`,'Two extra points for graphing.','Dos puntos extra para graficar.'],
+[0,'Latus rectum endpoints, horizontal','Extremos del lado recto, horizontal',R`(h+p, k\pm 2p)`,'Two extra points for graphing.','Dos puntos extra para graficar.'],
+[1,'Horizontal major axis','Eje mayor horizontal',R`\frac{(x-h)^2}{a^2}+\frac{(y-k)^2}{b^2}=1`,'Larger denominator is under x.','El denominador mayor está bajo x.'],
+[1,'Vertical major axis','Eje mayor vertical',R`\frac{(x-h)^2}{b^2}+\frac{(y-k)^2}{a^2}=1`,'Larger denominator is under y.','El denominador mayor está bajo y.'],
+[1,'Horizontal at origin','Horizontal en el origen',R`\frac{x^2}{a^2}+\frac{y^2}{b^2}=1`,'Center (0, 0), horizontal major axis.','Centro (0, 0), eje mayor horizontal.'],
+[1,'Vertical at origin','Vertical en el origen',R`\frac{x^2}{b^2}+\frac{y^2}{a^2}=1`,'Center (0, 0), vertical major axis.','Centro (0, 0), eje mayor vertical.'],
+[1,'General form','Ecuación general',R`Ax^2+Cy^2+Dx+Ey+F=0\quad (AC>0, A\neq C)`,'Complete both squares. A real ellipse needs the resulting right side to match the sign of A and C.','Completa ambos cuadrados. Una elipse real requiere que el lado derecho resultante tenga el signo de A y C.'],
+[1,'Focal relationship','Relación focal',R`c^2=a^2-b^2\quad (a>b>0)`,'Find the center-to-focus distance.','Hallar la distancia del centro al foco.'],
+[1,'Foci and vertices, horizontal','Focos y vértices, horizontal',R`F(h\pm c, k),\quad V(h\pm a, k),\quad (h, k\pm b)`,'Foci, vertices, co-vertices.','Focos, vértices, covértices.'],
+[1,'Foci and vertices, vertical','Focos y vértices, vertical',R`F(h, k\pm c),\quad V(h, k\pm a),\quad (h\pm b, k)`,'Foci, vertices, co-vertices.','Focos, vértices, covértices.'],
+[1,'Major and minor axis lengths','Longitudes de los ejes',R`2a,\quad 2b`,'Full lengths of both axes.','Longitud completa de ambos ejes.'],
+[1,'Eccentricity','Excentricidad',R`e=\frac{c}{a}\quad (0\lt e\lt 1)`,'How stretched the ellipse is.','Qué tan alargada es la elipse.'],
+[1,'Latus rectum length','Longitud del lado recto',R`LR=\frac{2b^2}{a}`,'Chord through a focus, perpendicular to the major axis.','Cuerda por un foco, perpendicular al eje mayor.']];
+const bank=F.map(f=>f[3]).sort(()=>Math.random()-.5);
+
+const EL=[[
+['Vertex','Vértice',R`The turning point $(h,k)$.`,R`El punto de giro $(h,k)$.`],
+['Focus','Foco',R`Point inside the curve, $p$ units from the vertex. Every point of the parabola is as far from it as from the directrix.`,R`Punto dentro de la curva, a $p$ unidades del vértice. Cada punto de la parábola equidista de él y de la directriz.`],
+['Directrix','Directriz',R`Line $p$ units from the vertex, opposite the focus.`,R`Recta a $p$ unidades del vértice, opuesta al foco.`],
+['Axis of symmetry','Eje de simetría',R`Vertical: $x=h$. Horizontal: $y=k$.`,R`Vertical: $x=h$. Horizontal: $y=k$.`],
+['Focal parameter p','Parámetro focal p',R`Signed vertex-to-focus distance. Vertical: up if $p>0$, down if $p<0$. Horizontal: right if $p>0$, left if $p<0$.`,R`Distancia con signo del vértice al foco. Vertical: arriba si $p>0$, abajo si $p<0$. Horizontal: derecha si $p>0$, izquierda si $p<0$.`],
+['Latus rectum','Lado recto',R`Chord through the focus, perpendicular to the axis. Length $|4p|$; endpoints $2|p|$ on each side of the focus.`,R`Cuerda por el foco, perpendicular al eje. Longitud $|4p|$; extremos a $2|p|$ a cada lado del foco.`]],[
+['Center','Centro',R`Midpoint $(h,k)$.`,R`Punto medio $(h,k)$.`],
+['Foci','Focos',R`Two points on the major axis, $c$ from the center, where $c^2=a^2-b^2$.`,R`Dos puntos sobre el eje mayor, a $c$ del centro, con $c^2=a^2-b^2$.`],
+['Vertices and co-vertices','Vértices y covértices',R`Ends of the major axis ($a$ from center) and minor axis ($b$ from center).`,R`Extremos del eje mayor (a $a$ del centro) y del menor (a $b$ del centro).`],
+['Major and minor axes','Ejes mayor y menor',R`Lengths $2a$ and $2b$, with $a>b>0$.`,R`Longitudes $2a$ y $2b$, con $a>b>0$.`],
+['Eccentricity','Excentricidad',R`$e=\frac{c}{a}$, with $0\lt e\lt 1$.`,R`$e=\frac{c}{a}$, con $0\lt e\lt 1$.`],
+['Latus rectum','Lado recto',R`Length $\frac{2b^2}{a}$.`,R`Longitud $\frac{2b^2}{a}$.`]]];
+
+const S=[{v:true,h:0,k:0,p:2},{v:false,h:0,k:0,a:5,b:3}];
+const n=x=>+x.toFixed(2),pt=(x,y)=>`(${n(x)}, ${n(y)})`;
+const sq=(v,h)=>h?`(${v}${h>0?'-':'+'}${Math.abs(h)})^2`:v+'^2';
+const lin=(v,k)=>k?`(${v}${k>0?'-':'+'}${Math.abs(k)})`:v;
+function module(e){
+ const s=S[e],keys=e?['h','k','a','b']:['h','k','p'];
+ $('main').innerHTML=`<div class="grid"><div class="card"><canvas id="cv" role="img" aria-label="${T('Graph','Gráfica')}"></canvas></div><div class="card">
+ <h2>${e?T('Major axis','Eje mayor'):T('Orientation','Orientación')}</h2><button id="ov">Vertical</button> <button id="oh">Horizontal</button>
+ ${keys.map(x=>`<label>${x} = <span></span><input type="range" id="${x}" min="${x==='a'?2:x==='b'?1:x==='p'?-3:-4}" max="${x==='a'?7:x==='b'?6:x==='p'?3:4}" step="${x==='p'?.5:1}"></label>`).join('')}
+ <div id="out"></div></div></div>
+ <div class="grid"><div class="card"><h2>${T('Elements','Elementos')}</h2><dl>${EL[e].map(x=>`<dt>${x[L]}</dt><dd>${x[2+L]}</dd>`).join('')}</dl></div>
+ <div class="card"><h2>${T('Standard and general equations','Ecuaciones ordinaria y general')}</h2>${F.filter(f=>f[0]===e).slice(0,e?5:6).map(f=>`<div>${f[1+L]}</div><div>$$${f[3]}$$</div>`).join('')}</div></div>`;
+ const update=()=>{
+  keys.forEach(x=>{$(x).value=s[x];$(x).previousElementSibling.textContent=s[x]});
+  $('ov').className=s.v?'on':'';$('oh').className=s.v?'':'on';
+  const {h,k,v}=s;let eq,rows;
+  if(!e){const p=s.p;eq=v?`${sq('x',h)}=${4*p}${lin('y',k)}`:`${sq('y',k)}=${4*p}${lin('x',h)}`;
+   rows=[[T('Opens','Abre'),v?(p>0?T('up','hacia arriba'):T('down','hacia abajo')):(p>0?T('right','a la derecha'):T('left','a la izquierda'))],[T('Vertex','Vértice'),pt(h,k)],[T('Focus','Foco'),v?pt(h,k+p):pt(h+p,k)],[T('Directrix','Directriz'),v?`y = ${k-p}`:`x = ${h-p}`],[T('Axis of symmetry','Eje de simetría'),v?`x = ${h}`:`y = ${k}`],[T('Latus rectum','Lado recto'),Math.abs(4*p)],[T('Endpoints','Extremos'),v?pt(h-2*p,k+p)+', '+pt(h+2*p,k+p):pt(h+p,k-2*p)+', '+pt(h+p,k+2*p)]];
+  }else{const{a,b}=s,c=Math.sqrt(a*a-b*b),P=(d,o)=>v?pt(h+o,k+d):pt(h+d,k+o);
+   eq=R`\frac{${sq('x',h)}}{${v?b*b:a*a}}+\frac{${sq('y',k)}}{${v?a*a:b*b}}=1`;
+   rows=[[T('Center','Centro'),pt(h,k)],[T('Vertices','Vértices'),P(-a,0)+', '+P(a,0)],[T('Co-vertices','Covértices'),P(0,-b)+', '+P(0,b)],[T('Foci','Focos'),P(-c,0)+', '+P(c,0)],['c',n(c)],[T('Major / minor length','Longitud mayor / menor'),2*a+' / '+2*b],[T('Eccentricity','Excentricidad'),n(c/a)],[T('Latus rectum','Lado recto'),n(2*b*b/a)]]}
+  $('out').innerHTML=`<div>$$${eq}$$</div>`+rows.map(r=>`<div><b>${r[0]}:</b> ${r[1]}</div>`).join('');
+  typesetMath($('out'));draw(e)};
+ keys.forEach(x=>$(x).oninput=ev=>{let z=+ev.target.value;if(x==='p'&&!z)z=s.p>0?-.5:.5;s[x]=z;
+  if(e&&s.b>=s.a){if(x==='a')s.b=s.a-1;else s.a=s.b+1}update()});
+ $('ov').onclick=()=>{s.v=true;update()};$('oh').onclick=()=>{s.v=false;update()};update()}
+
+function draw(e){
+ const cv=$('cv');if(!cv)return;const W=cv.clientWidth,r=devicePixelRatio||1,g=cv.getContext('2d'),{h,k,v}=S[e];
+ cv.width=cv.height=W*r;g.scale(r,r);
+ const X=x=>W/2+x*W/24,Y=y=>W/2-y*W/24;
+ const line=(x1,y1,x2,y2,c,w=1,d=[])=>{g.beginPath();g.setLineDash(d);g.strokeStyle=c;g.lineWidth=w;g.moveTo(X(x1),Y(y1));g.lineTo(X(x2),Y(y2));g.stroke();g.setLineDash([])};
+ const text=(t,x,y,c)=>{g.fillStyle=c;g.font='600 12px Inter,sans-serif';g.fillText(t,Math.max(2,Math.min(X(x)+6,W-g.measureText(t).width-2)),Math.max(12,Math.min(Y(y)-6,W-4)))};
+ const dot=(x,y,c,t)=>{g.beginPath();g.fillStyle=c;g.arc(X(x),Y(y),4.5,0,7);g.fill();if(t)text(t,x,y,c)};
+ for(let i=-12;i<=12;i++){const c=i?'#e1e7f0':'#53617a';line(i,-12,i,12,c);line(-12,i,12,i,c);if(i&&i%4===0){text(i,i,-1,'#53617a');text(i,0,i,'#53617a')}}
+ const curve=f=>{g.beginPath();g.strokeStyle='#2446c7';g.lineWidth=3;for(let i=0;i<=400;i++){const[x,y]=f(i/400);i?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y))}g.stroke()};
+ if(!e){const p=S[0].p,q=p;
+  curve(t=>{const u=t*48-24,w=u*u/(4*p);return v?[h+u,k+w]:[h+w,k+u]});
+  if(v){line(-12,k-q,12,k-q,'#c0265f',2,[7,4]);line(h,-12,h,12,'#7a869c',1.5,[3,4]);line(h-2*p,k+p,h+2*p,k+p,'#087f6b',3);
+   text(T('Directrix','Directriz'),-11.8,k-q,'#c0265f');text(T('Axis','Eje'),h,10.5,'#52607a');dot(h-2*p,k+p,'#087f6b');dot(h+2*p,k+p,'#087f6b',T('Latus rectum','Lado recto'));dot(h,k+p,'#b45309',T('Focus','Foco'))}
+  else{line(h-q,-12,h-q,12,'#c0265f',2,[7,4]);line(-12,k,12,k,'#7a869c',1.5,[3,4]);line(h+p,k-2*p,h+p,k+2*p,'#087f6b',3);
+   text(T('Directrix','Directriz'),h-q,10.5,'#c0265f');text(T('Axis','Eje'),9.5,k,'#52607a');dot(h+p,k-2*p,'#087f6b');dot(h+p,k+2*p,'#087f6b',T('Latus rectum','Lado recto'));dot(h+p,k,'#b45309',T('Focus','Foco'))}
+  dot(h,k,'#13213c',T('Vertex','Vértice'))}
+ else{const{a,b}=S[1],c=Math.sqrt(a*a-b*b),P=(d,o)=>v?[h+o,k+d]:[h+d,k+o];
+  curve(t=>P(a*Math.cos(t*2*Math.PI),b*Math.sin(t*2*Math.PI)));
+  line(...P(-a,0),...P(a,0),'#c0265f',2);line(...P(0,-b),...P(0,b),'#087f6b',2);
+  text(T('Major axis','Eje mayor'),...P(-a/2-1,0),'#c0265f');text(T('Minor axis','Eje menor'),...P(0,-b/2),'#087f6b');
+  for(const d of[-1,1]){dot(...P(d*a,0),'#c0265f','V');dot(...P(0,d*b),'#087f6b','B');dot(...P(d*c,0),'#b45309','F')}
+  dot(h,k,'#13213c',T('Center','Centro'))}}
+
+const rnd=a=>a[Math.random()*a.length|0];
+function make(){
+ const h=rnd([-5,-3,-2,2,4,6]),k=rnd([-4,-1,1,3,5]),p=rnd([-4,-3,-2,2,3,5]),[a,b,c]=rnd([[5,4,3],[5,3,4],[10,8,6],[10,6,8],[13,12,5],[13,5,12]]),v=rnd([0,1]);
+ const E=R`\frac{x^2}{${v?b*b:a*a}}+\frac{y^2}{${v?a*a:b*b}}=1`,Q=(en,es,ans,sen,ses,opt)=>({q:[en,es],ans,s:[sen,ses],opt});
+ return rnd([
+ ()=>{const eq=`$${sq('x',h)}=8${lin('y',k)}$`;return Q(`Find the vertex (h, k): ${eq}`,`Halla el vértice (h, k): ${eq}`,[h,k],R`Match $(x-h)^2=4p(y-k)$. Flip the signs inside: $h=${h}$, $k=${k}$.`,R`Compara con $(x-h)^2=4p(y-k)$. Cambia los signos: $h=${h}$, $k=${k}$.`)},
+ ()=>Q(`Find p: $x^2=${4*p}y$`,`Halla p: $x^2=${4*p}y$`,[p],`$4p=${4*p} \\Rightarrow p=${p}$`,`$4p=${4*p} \\Rightarrow p=${p}$`),
+ ()=>Q(`Latus rectum length: $y^2=${4*p}x$`,`Longitud del lado recto: $y^2=${4*p}x$`,[Math.abs(4*p)],`$|4p|=${Math.abs(4*p)}$`,`$|4p|=${Math.abs(4*p)}$`),
+ ()=>{const eq=v?`x^2=${4*p}y`:`y^2=${4*p}x`;return Q(`Which way is the axis of symmetry of $${eq}$?`,`¿Qué orientación tiene el eje de simetría de $${eq}$?`,v?0:1,`The squared variable is ${v?'x':'y'}, so the axis is ${v?'vertical':'horizontal'}.`,`La variable al cuadrado es ${v?'x':'y'}, así que el eje es ${v?'vertical':'horizontal'}.`,1)},
+ ()=>Q(`Is the major axis vertical or horizontal? $${E}$`,`¿El eje mayor es vertical u horizontal? $${E}$`,v?0:1,`The larger denominator is under ${v?'y':'x'}.`,`El denominador mayor está bajo ${v?'y':'x'}.`,1),
+ ()=>Q(`Find c: $${E}$`,`Halla c: $${E}$`,[c],R`$c^2=${a*a}-${b*b}=${c*c} \Rightarrow c=${c}$`,R`$c^2=${a*a}-${b*b}=${c*c} \Rightarrow c=${c}$`),
+ ()=>{const m=rnd([0,1]),z=m?a:b;return Q(`Length of the ${m?'major':'minor'} axis: $${E}$`,`Longitud del eje ${m?'mayor':'menor'}: $${E}$`,[2*z],`$${m?'a':'b'}=${z}, 2\\cdot ${z}=${2*z}$`,`$${m?'a':'b'}=${z}, 2\\cdot ${z}=${2*z}$`)},
+ ()=>Q(`Find the eccentricity: $${E}$`,`Halla la excentricidad: $${E}$`,[c/a],R`$c=\sqrt{${a*a}-${b*b}}=${c}$, $e=\frac{${c}}{${a}}$`,R`$c=\sqrt{${a*a}-${b*b}}=${c}$, $e=\frac{${c}}{${a}}$`),
+ ()=>Q(`Latus rectum length: $${E}$`,`Longitud del lado recto: $${E}$`,[2*b*b/a],R`$a=${a}$, $b=${b}$, $\frac{2b^2}{a}=\frac{${2*b*b}}{${a}}$`,R`$a=${a}$, $b=${b}$, $\frac{2b^2}{a}=\frac{${2*b*b}}{${a}}$`)
+ ])()}
+let prob=make(),res=null,score=0,total=0,streak=0,typed='';
+function grade(x){
+ if(res!==null)return;let ok;
+ if(prob.opt)ok=x===prob.ans;else{
+  const u=typed.replace(/[()\s]/g,'').replace(/−/g,'-').split(',').map(t=>{if(!t)return NaN;const[m,d]=t.split('/');return d===undefined?+m:m/d});
+  if(u.length!==prob.ans.length||u.some(z=>!isFinite(z))){$('fb').textContent=T('Enter a number, a fraction like 3/5, or two numbers as h, k.','Escribe un número, una fracción como 3/5, o dos números como h, k.');return}
+  ok=u.every((z,i)=>Math.abs(z-prob.ans[i])<.011)}
+ res=ok;total++;if(ok){score++;streak++}else streak=0;render()}
+function practice(){
+ $('main').innerHTML=`<div class="grid"><div class="card"><div class="mute">${T('Score','Puntos')}: ${score}/${total} &nbsp; ${T('Streak','Racha')}: ${streak}</div><p>${prob.q[L]}</p>
+ ${prob.opt?'<button id="c0">Vertical</button> <button id="c1">Horizontal</button>':`<input id="ans" autocomplete="off" aria-label="${T('Answer','Respuesta')}" placeholder="${T('Answer (decimals use a point)','Respuesta (decimales con punto)')}"> <button id="chk">${T('Check','Comprobar')}</button>`}
+ <p id="fb" aria-live="polite">${res===null?'':`<b>${res?T('Correct.','Correcto.'):T('Not quite.','Todavía no.')}</b> ${prob.s[L]}`}</p><button id="new">${T('New problem','Nuevo problema')}</button></div>
+ <div class="card"><h2>${T('Formula bank','Banco de fórmulas')}</h2>${bank.map(f=>`<div>$$${f}$$</div>`).join('')}</div></div>`;
+ if(prob.opt){$('c0').onclick=()=>grade(0);$('c1').onclick=()=>grade(1)}else{const i=$('ans');i.value=typed;i.oninput=()=>typed=i.value;i.onkeydown=e=>{if(e.key==='Enter')grade()};$('chk').onclick=()=>grade()}
+ $('new').onclick=()=>{prob=make();res=null;typed='';render()}}
+function sheet(){
+ $('main').innerHTML=[0,1].map(g=>`<h2>${g?T('Ellipses','Elipses'):T('Parabolas','Parábolas')}</h2><div class="grid">${F.filter(f=>f[0]===g).map(f=>`<div class="card"><b>${f[1+L]}</b><div>$$${f[3]}$$</div><div class="mute">${f[4+L]}</div></div>`).join('')}</div>`).join('')}
+function render(){
+ document.documentElement.lang=T('en','es');$('lang').textContent=T('Español','English');
+ $('nav').innerHTML=[T('Parabolas','Parábolas'),T('Ellipses','Elipses'),T('Cheat sheet','Formulario'),T('Practice','Práctica')].map((t,i)=>`<button class="${i===tab?'on':''}">${t}</button>`).join('');
+ [...$('nav').children].forEach((x,i)=>x.onclick=()=>{tab=i;render()});
+ if(tab<2)module(tab);else tab===2?sheet():practice();
+ typesetMath($('main'));if(tab<2)draw(tab)}
+$('lang').onclick=()=>{L=1-L;render()};
+addEventListener('resize',()=>{if(tab<2)draw(tab)});
+render();
+</script></body></html>
